@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lead Dashboard</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#2563eb">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { 
+  font-family: -apple-system, sans-serif; 
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
+  min-height: 100vh;
+  padding-bottom: 20px;
+}
+
+.header {
+  background: white;
+  padding: 20px;
+  text-align: center;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.header h1 { color: #2563eb; font-size: 24px; }
+.header p { color: #6b7280; font-size: 14px; margin-top: 5px; }
+
+.container { max-width: 1200px; margin: 0 auto; padding: 15px; }
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 15px;
+  margin: 20px 0;
+}
+
+.stat-card {
+  background: white;
+  padding: 20px;
+  border-radius: 15px;
+  text-align: center;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+}
+
+.stat-number { font-size: 36px; font-weight: bold; margin: 10px 0; }
+.stat-label { color: #6b7280; font-size: 13px; text-transform: uppercase; }
+
+.stat-card:nth-child(1) .stat-number { color: #3b82f6; }
+.stat-card:nth-child(2) .stat-number { color: #10b981; }
+.stat-card:nth-child(3) .stat-number { color: #f59e0b; }
+.stat-card:nth-child(4) .stat-number { color: #8b5cf6; }
+
+.actions {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin: 20px 0;
+}
+
+.btn {
+  background: white;
+  color: #2563eb;
+  border: none;
+  padding: 15px;
+  border-radius: 12px;
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 600;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+}
+
+.btn:active { transform: scale(0.95); }
+.btn.primary { background: #2563eb; color: white; }
+.btn.success { background: #10b981; color: white; }
+.btn.warning { background: #f59e0b; color: white; }
+.btn.purple { background: #8b5cf6; color: white; }
+
+.lead-card {
+  background: white;
+  padding: 20px;
+  border-radius: 15px;
+  margin: 15px 0;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+}
+
+.lead-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 15px;
+}
+
+.lead-name { font-size: 18px; font-weight: bold; color: #1f2937; }
+.lead-time { color: #6b7280; font-size: 12px; margin-top: 5px; }
+
+.status-badge {
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: bold;
+  text-transform: uppercase;
+}
+
+.status-new { background: #dbeafe; color: #1e40af; }
+.status-contacted { background: #fef3c7; color: #92400e; }
+.status-closed { background: #ede9fe; color: #5b21b6; }
+
+.lead-phone { color: #2563eb; font-weight: 600; margin: 10px 0; }
+
+.phone-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.phone-btn {
+  padding: 12px;
+  border: none;
+  border-radius: 10px;
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.whatsapp-btn { background: #25d366; }
+.call-btn { background: #2563eb; }
+
+.message-box {
+  background: #f9fafb;
+  padding: 14px;
+  border-radius: 10px;
+  margin: 12px 0;
+  border-left: 4px solid #e5e7eb;
+}
+
+.message-label {
+  font-size: 11px;
+  color: #6b7280;
+  font-weight: bold;
+  margin-bottom: 8px;
+  text-transform: uppercase;
+}
+
+.message-text { color: #1f2937; line-height: 1.6; font-size: 14px; }
+
+.reply-box { background: #ecfdf5; border-left: 4px solid #10b981; }
+.reply-text { color: #059669; line-height: 1.6; font-size: 14px; }
+
+.status-select {
+  width: 100%;
+  padding: 12px;
+  border: 2px solid #e5e7eb;
+  border-radius: 10px;
+  font-size: 14px;
+  margin-top: 12px;
+  background: white;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.modal {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0,0,0,0.6);
+  z-index: 1000;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+}
+
+.modal.active { display: flex; }
+
+.modal-content {
+  background: white;
+  padding: 30px;
+  border-radius: 20px;
+  max-width: 500px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.modal-header { font-size: 24px; font-weight: bold; margin-bottom: 25px; }
+
+.form-group { margin-bottom: 20px; }
+.form-label { display: block; margin-bottom: 8px; font-weight: 600; font-size: 14px; }
+
+.form-input {
+  width: 100%;
+  padding: 14px;
+  border: 2px solid #e5e7eb;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.form-input:focus {
+  outline: none;
+  border-color: #2563eb;
+}
+
+textarea.form-input {
+  min-height: 120px;
+  resize: vertical;
+  font-family: inherit;
+}
+
+.modal-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 25px;
+}
+
+.loading {
+  text-align: center;
+  padding: 60px 20px;
+  color: white;
+  font-size: 18px;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 60px 20px;
+  background: white;
+  border-radius: 15px;
+}
+
+.empty-icon { font-size: 72px; margin-bottom: 20px; }
+.empty-text { color: #6b7280; font-size: 18px; font-weight: 600; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>📊 Lead Dashboard</h1>
+  <p>WhatsApp Lead Manager with AI</p>
+</div>
+
+<div class="container">
+  <div class="stats" id="stats">
+    <div class="loading">Loading...</div>
+  </div>
+  
+  <div class="actions">
+    <button class="btn success" onclick="showAddModal()">➕ Add Lead</button>
+    <button class="btn primary" onclick="refreshLeads()">🔄 Refresh</button>
+    <button class="btn warning" onclick="downloadExcel()">⬇️ Excel</button>
+    <button class="btn purple" onclick="testGemini()">🤖 Test AI</button>
+  </div>
+  
+  <div id="leadList"></div>
+</div>
+
+<div class="modal" id="addModal">
+  <div class="modal-content">
+    <div class="modal-header">➕ Add New Lead</div>
+    <div class="form-group">
+      <label class="form-label">Name</label>
+      <input type="text" class="form-input" id="leadName" placeholder="Customer name">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Phone Number *</label>
+      <input type="tel" class="form-input" id="leadNumber" placeholder="+91XXXXXXXXXX" required>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Message *</label>
+      <textarea class="form-input" id="leadMessage" placeholder="Customer message" required></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeAddModal()">Cancel</button>
+      <button class="btn success" onclick="addLead()">Add Lead</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let allLeads = [];
+
+async function refreshLeads() {
+  try {
+    const [leadsRes, statsRes] = await Promise.all([
+      fetch('/api/leads'),
+      fetch('/api/stats')
+    ]);
+    
+    allLeads = await leadsRes.json();
+    const stats = await statsRes.json();
+    
+    document.getElementById('stats').innerHTML = `
+      <div class="stat-card">
+        <div class="stat-number">${stats.totalLeads}</div>
+        <div class="stat-label">Total</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-number">${stats.active}</div>
+        <div class="stat-label">Active</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-number">${stats.contacted}</div>
+        <div class="stat-label">Contacted</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-number">${stats.closed}</div>
+        <div class="stat-label">Closed</div>
+      </div>
+    `;
+    
+    const list = document.getElementById('leadList');
+    if (allLeads.length === 0) {
+      list.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-icon">📭</div>
+          <div class="empty-text">No leads yet</div>
+        </div>
+      `;
+    } else {
+      list.innerHTML = allLeads.slice().reverse().map(lead => `
+        <div class="lead-card">
+          <div class="lead-header">
+            <div>
+              <div class="lead-name">${lead.name}</div>
+              <div class="lead-time">🕒 ${lead.time}</div>
+            </div>
+            <span class="status-badge status-${lead.status}">${lead.status}</span>
+          </div>
+          
+          <div class="lead-phone">📱 ${lead.number}</div>
+          
+          <div class="phone-actions">
+            <button class="phone-btn whatsapp-btn" onclick="openWhatsApp('${lead.number}')">💬 WhatsApp</button>
+            <button class="phone-btn call-btn" onclick="callNumber('${lead.number}')">📞 Call</button>
+          </div>
+          
+          <div class="message-box">
+            <div class="message-label">💬 Message</div>
+            <div class="message-text">${lead.message}</div>
+          </div>
+          
+          <div class="message-box reply-box">
+            <div class="message-label">🤖 AI Reply</div>
+            <div class="reply-text">${lead.reply}</div>
+          </div>
+          
+          <select class="status-select" onchange="updateStatus(${lead.id}, this.value)">
+            <option value="new" ${lead.status === 'new' ? 'selected' : ''}>🆕 New</option>
+            <option value="contacted" ${lead.status === 'contacted' ? 'selected' : ''}>📞 Contacted</option>
+            <option value="closed" ${lead.status === 'closed' ? 'selected' : ''}>✅ Closed</option>
+          </select>
+        </div>
+      `).join('');
+    }
+  } catch (error) {
+    alert('Error loading data!');
+  }
+}
+
+async function updateStatus(id, status) {
+  await fetch(`/api/leads/${id}/status`, {
+    method: 'PUT',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({status})
+  });
+  refreshLeads();
+}
+
+function showAddModal() {
+  document.getElementById('addModal').classList.add('active');
+}
+
+function closeAddModal() {
+  document.getElementById('addModal').classList.remove('active');
+  document.getElementById('leadName').value = '';
+  document.getElementById('leadNumber').value = '';
+  document.getElementById('leadMessage').value = '';
+}
+
+async function addLead() {
+  const name = document.getElementById('leadName').value;
+  const number = document.getElementById('leadNumber').value;
+  const message = document.getElementById('leadMessage').value;
+  
+  if (!number || !message) {
+    alert('⚠️ Phone and message required!');
+    return;
+  }
+  
+  const response = await fetch('/api/new-lead', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({name, number, message})
+  });
+  
+  const data = await response.json();
+  if (data.success) {
+    alert('✅ Lead added!\n\nAI: ' + data.reply);
+    closeAddModal();
+    refreshLeads();
+  }
+}
+
+async function testGemini() {
+  const message = prompt('Test message for AI:');
+  if (!message) return;
+  
+  const response = await fetch('/api/test-gemini', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({message})
+  });
+  
+  const data = await response.json();
+  alert('🤖 AI: ' + data.reply);
+}
+
+function downloadExcel() {
+  window.location.href = '/api/download';
+}
+
+function openWhatsApp(number) {
+  window.open(`https://wa.me/${number.replace(/[^0-9]/g, '')}`, '_blank');
+}
+
+function callNumber(number) {
+  window.location.href = `tel:${number}`;
+}
+
+document.getElementById('addModal').onclick = function(e) {
+  if (e.target === this) closeAddModal();
+};
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js');
+}
+
+refreshLeads();
+setInterval(refreshLeads, 30000);
+</script>
+</body>
+</html>
