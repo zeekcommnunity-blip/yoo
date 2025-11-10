@@ -15,6 +15,10 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// ✅ Handle all unexpected errors
+process.on("uncaughtException", (err) => console.error("❌ Uncaught Exception:", err));
+process.on("unhandledRejection", (err) => console.error("❌ Unhandled Rejection:", err));
+
 // 🔑 YOUR GEMINI API KEY
 const GEMINI_API_KEY = "AIzaSyCYwzzgTY6F5ShdJqZSbKCe2KlYO9pu8to";
 
@@ -23,9 +27,8 @@ const BUSINESS_INFO = {
   ownerName: "Zeeshan",
   businessName: "Zeek Community",
   phone: "8104758776",
-  services:
-    "We help businesses get online in any field - from websites to digital marketing and complete online presence.",
-  greeting: "Hello! 👋 Thank you for contacting Zeek Community!",
+  services: "We help businesses get online in any field - from websites to digital marketing and complete online presence.",
+  greeting: "Hello! 👋 Thank you for contacting Zeek Community!"
 };
 
 app.use(cors());
@@ -36,30 +39,29 @@ let leads = [];
 let qrCode = "";
 let isWhatsAppReady = false;
 
-// 🤖 Initialize WhatsApp Client
+// 🤖 Initialize WhatsApp Client (optimized for Railway)
 const client = new Client({
   authStrategy: new LocalAuth({
     dataPath: ".wwebjs_auth",
   }),
   puppeteer: {
     headless: true,
+    executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
     args: [
       "--no-sandbox",
       "--disable-setuid-sandbox",
       "--disable-dev-shm-usage",
       "--disable-gpu",
+      "--disable-software-rasterizer",
+      "--no-zygote",
+      "--single-process",
     ],
   },
 });
 
-// Handle client errors
-client.on("auth_failure", (msg) => {
-  console.error("❌ Authentication failure:", msg);
-});
-
-client.on("disconnected", (reason) => {
-  console.log("⚠️  Client was logged out:", reason);
-});
+// ⚠️ Handle client events
+client.on("auth_failure", (msg) => console.error("❌ Authentication failure:", msg));
+client.on("disconnected", (reason) => console.log("⚠️ Client disconnected:", reason));
 
 client.on("qr", (qr) => {
   qrCode = qr;
@@ -73,40 +75,42 @@ client.on("ready", () => {
   isWhatsAppReady = true;
 });
 
-// 📨 Incoming Message Handler - AUTO REPLY HERE!
+// 📨 Handle incoming WhatsApp messages
 client.on("message", async (message) => {
   console.log("\n📩 New Message Received!");
   console.log("From:", message.from);
   console.log("Message:", message.body);
 
-  const contact = await message.getContact();
-  const name = contact.pushname || contact.name || "Unknown";
-  const number = message.from;
+  try {
+    const contact = await message.getContact();
+    const name = contact.pushname || contact.name || "Unknown";
+    const number = message.from;
+    const reply = await generateReply(message.body, name);
 
-  const reply = await generateReply(message.body, name);
+    const newLead = {
+      id: leads.length + 1,
+      name,
+      number,
+      message: message.body,
+      reply,
+      time: new Date().toLocaleString(),
+      status: "new",
+    };
 
-  const newLead = {
-    id: leads.length + 1,
-    name,
-    number,
-    message: message.body,
-    reply,
-    time: new Date().toLocaleString(),
-    status: "new",
-  };
+    leads.push(newLead);
+    saveLeadsToExcel();
 
-  leads.push(newLead);
-  saveLeadsToExcel();
-
-  await message.reply(reply);
-  console.log(`✅ Auto-reply sent to ${name}`);
-  console.log("Reply:", reply.substring(0, 100) + "...\n");
+    await message.reply(reply);
+    console.log(`✅ Auto-reply sent to ${name}`);
+  } catch (err) {
+    console.error("❌ Message handling error:", err);
+  }
 });
 
 // 🚀 Start WhatsApp Client
 client.initialize();
 
-// 💾 Save to Excel
+// 💾 Save Leads to Excel
 function saveLeadsToExcel() {
   try {
     const ws = xlsx.utils.json_to_sheet(leads);
@@ -118,7 +122,7 @@ function saveLeadsToExcel() {
   }
 }
 
-// 🤖 AI Response with Business Details
+// 🤖 Generate AI Reply (Gemini)
 async function generateReply(message, customerName = "there") {
   try {
     const prompt = `You are ${BUSINESS_INFO.ownerName}, owner of ${BUSINESS_INFO.businessName}.
@@ -145,11 +149,7 @@ Reply:`;
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          contents: [
-            {
-              parts: [{ text: prompt }],
-            },
-          ],
+          contents: [{ parts: [{ text: prompt }] }],
         }),
       }
     );
@@ -167,36 +167,23 @@ I'm ${BUSINESS_INFO.ownerName} from ${BUSINESS_INFO.businessName}. ${BUSINESS_IN
 
 Feel free to call me directly at ${BUSINESS_INFO.phone} - ${BUSINESS_INFO.ownerName}`;
   } catch (error) {
-    console.error("Gemini error:", error);
-
+    console.error("Gemini API error:", error);
     return `${BUSINESS_INFO.greeting}
 
-Thank you for contacting ${BUSINESS_INFO.businessName}, ${customerName}!
+Hi ${customerName}, I’m ${BUSINESS_INFO.ownerName} from ${BUSINESS_INFO.businessName}. We specialize in helping businesses get online. ${BUSINESS_INFO.services}
 
-I'm ${BUSINESS_INFO.ownerName}, and we specialize in helping businesses like yours get online. ${BUSINESS_INFO.services}
-
-I'll get back to you shortly, or you can reach me directly at ${BUSINESS_INFO.phone}.
-
-Best regards,
-${BUSINESS_INFO.ownerName}`;
+You can call me at ${BUSINESS_INFO.phone}.`;
   }
 }
 
-// 📨 Get QR Code
+// 🧾 API ROUTES
 app.get("/api/qr", (req, res) => {
-  res.json({
-    qr: qrCode,
-    ready: isWhatsAppReady,
-    business: BUSINESS_INFO,
-  });
+  res.json({ qr: qrCode, ready: isWhatsAppReady, business: BUSINESS_INFO });
 });
 
-// 📨 Manual Add Lead
 app.post("/api/new-lead", async (req, res) => {
   const { name, number, message } = req.body;
-
-  if (!number || !message)
-    return res.status(400).json({ success: false, error: "Missing data" });
+  if (!number || !message) return res.status(400).json({ success: false, error: "Missing data" });
 
   const reply = await generateReply(message, name);
   const newLead = {
@@ -211,14 +198,11 @@ app.post("/api/new-lead", async (req, res) => {
 
   leads.push(newLead);
   saveLeadsToExcel();
-  console.log("✅ New Lead:", newLead.name);
   res.json({ success: true, reply, lead: newLead });
 });
 
-// 📊 Get All Leads
 app.get("/api/leads", (req, res) => res.json(leads));
 
-// 🔄 Update Lead Status
 app.put("/api/leads/:id/status", (req, res) => {
   const id = parseInt(req.params.id);
   const { status } = req.body;
@@ -231,7 +215,6 @@ app.put("/api/leads/:id/status", (req, res) => {
   res.status(404).json({ success: false });
 });
 
-// 📈 Get Stats
 app.get("/api/stats", (req, res) => {
   const total = leads.length;
   const contacted = leads.filter((l) => l.status === "contacted").length;
@@ -244,12 +227,11 @@ app.get("/api/stats", (req, res) => {
   });
 });
 
-// ⬇️ Download Excel
 app.get("/api/download", (req, res) => {
   try {
     saveLeadsToExcel();
     res.download("leads.xlsx");
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: "Download failed" });
   }
 });
@@ -258,10 +240,9 @@ app.get("/api/download", (req, res) => {
 app.get("/mobile", (req, res) => {
   res.sendFile(path.join(__dirname, "public", "index.html"));
 });
-
 app.get("/", (req, res) => res.redirect("/mobile"));
 
-// 📱 PWA Files
+// 🧩 Create manifest.json + sw.js (for PWA)
 const publicPath = path.join(__dirname, "public");
 if (!fs.existsSync(publicPath)) fs.mkdirSync(publicPath);
 
@@ -294,7 +275,7 @@ fs.writeFileSync(
 self.addEventListener('fetch', e => e.respondWith(caches.match(e.request).then(r => r || fetch(e.request))));`
 );
 
-// 🏥 Health Check
+// 🏥 Health Check Endpoint
 app.get("/health", (req, res) => {
   res.json({
     status: "alive",
@@ -304,15 +285,15 @@ app.get("/health", (req, res) => {
   });
 });
 
-// 🚀 Start Server (Railway Ready)
+// 🚀 Start Server (Railway Compatible)
 app.listen(PORT, "0.0.0.0", () => {
   console.log("\n" + "=".repeat(50));
   console.log("🎉 ZEEK COMMUNITY BOT DEPLOYED SUCCESSFULLY 🎉");
   console.log("=".repeat(50));
-  console.log(`\n👤 Owner: ${BUSINESS_INFO.ownerName}`);
+  console.log(`👤 Owner: ${BUSINESS_INFO.ownerName}`);
   console.log(`📱 Business: ${BUSINESS_INFO.businessName}`);
   console.log(`☎️ Phone: ${BUSINESS_INFO.phone}`);
-  console.log(`\n📊 Dashboard: /mobile`);
+  console.log(`📊 Dashboard: /mobile`);
   console.log(`🏥 Health Check: /health`);
   console.log("=".repeat(50) + "\n");
 });
